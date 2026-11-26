@@ -30,6 +30,7 @@ Cleaning steps:
 3. **Parsed `release_year`** from `release_date`. The date comes in three formats depending on how precise Spotify's metadata is, but the first four characters are always the year.
 4. **Replaced a tempo of 0 BPM with `NaN`.** A tempo of 0 is not a real tempo; it means the beat detector failed, just like the tempos that are already missing.
 5. Added `duration_min` (duration in minutes) and `n_artists` (number of credited artists).
+6. **Did not join `artists.csv`.** My question and model only use track-level information. Artist follower counts are a current snapshot, not what was known when a track was released, so using them would leak information into the model.
 
 | track_name | track_genre | release_year | explicit | energy | danceability | speechiness | tempo |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -43,7 +44,7 @@ Note that Spotify's "classical" label also includes Indian film and classical mu
 
 ### Univariate Analysis
 
-<iframe src="assets/energy_hist.html" width="800" height="500" frameborder="0"></iframe>
+<iframe src="assets/energy_hist.html" width="100%" height="500" frameborder="0"></iframe>
 
 Energy is spread across almost the full 0–1 range (median 0.53). A long tail of very low-energy tracks, mostly classical and jazz, sits below 0.3.
 
@@ -51,11 +52,11 @@ Only **8.8%** of tracks are explicit, so the explicit class is rare.
 
 ### Bivariate Analysis
 
-<iframe src="assets/energy_by_genre.html" width="800" height="500" frameborder="0"></iframe>
+<iframe src="assets/energy_by_genre.html" width="100%" height="500" frameborder="0"></iframe>
 
 Hip-hop, rock, and pop have median energy above 0.6. Classical is by far the calmest genre, and jazz sits in between. Genre explains much of the variation in energy.
 
-<iframe src="assets/energy_by_explicit.html" width="800" height="500" frameborder="0"></iframe>
+<iframe src="assets/energy_by_explicit.html" width="100%" height="500" frameborder="0"></iframe>
 
 Explicit tracks are concentrated between about 0.45 and 0.85 energy (median 0.65). Non-explicit tracks are spread much more widely (median 0.51) and include many very low-energy tracks.
 
@@ -97,11 +98,11 @@ I believe `tempo` is plausibly **NMAR**. Spotify estimates tempo automatically, 
 | `duration_min` | absolute difference in means | 0.010 | 0.893 | does not depend |
 | `key` | TVD | 0.058 | 0.113 | does not depend |
 
-<iframe src="assets/missing_genre.html" width="800" height="500" frameborder="0"></iframe>
+<iframe src="assets/missing_genre.html" width="100%" height="500" frameborder="0"></iframe>
 
 Tracks with missing tempo are much more likely to be classical or jazz.
 
-<iframe src="assets/missing_tvd.html" width="800" height="500" frameborder="0"></iframe>
+<iframe src="assets/missing_tvd.html" width="100%" height="500" frameborder="0"></iframe>
 
 The observed TVD of 0.202 is far larger than any TVD produced by shuffling. So tempo missingness is MAR given genre, while track length and key do not appear to be related to it.
 
@@ -114,7 +115,7 @@ The observed TVD of 0.202 is far larger than any TVD produced by shuffling. So t
 
 I used a permutation test: shuffling the `explicit` labels 10,000 times simulates a world where explicit status has no relation to energy.
 
-<iframe src="assets/hyp_test.html" width="800" height="500" frameborder="0"></iframe>
+<iframe src="assets/hyp_test.html" width="100%" height="500" frameborder="0"></iframe>
 
 The observed difference is **0.163**, and none of the 10,000 simulated differences was that large (**p-value < 0.0001**). I reject the null hypothesis. The data are consistent with explicit tracks being more energetic on average across these genres. This does not show that explicit content *causes* higher energy. The aggregates above suggest much of the gap comes from genre, because classical and jazz are both calm and almost never explicit.
 
@@ -163,7 +164,7 @@ The best settings were `max_depth=20`, `min_samples_leaf=1`, `n_estimators=100`,
 | Precision | 0.297 | **0.883** |
 | Recall | 0.830 | 0.500 |
 
-<iframe src="assets/confusion.html" width="800" height="500" frameborder="0"></iframe>
+<iframe src="assets/confusion.html" width="100%" height="500" frameborder="0"></iframe>
 
 On the same test set, F1 improved from 0.438 to 0.639. The final model is much more precise: nearly 9 in 10 tracks it flags really are explicit. It catches about half of the explicit tracks.
 
@@ -182,6 +183,6 @@ Does the model perform worse on older music?
 | Pre-2000 | 25 | 0.480 |
 | 2000+ | 81 | 0.506 |
 
-<iframe src="assets/fairness.html" width="800" height="500" frameborder="0"></iframe>
+<iframe src="assets/fairness.html" width="100%" height="500" frameborder="0"></iframe>
 
 The observed difference is 0.026, and the p-value is **0.381**, so I fail to reject the null hypothesis. There is no significant evidence that the model's recall is worse for older tracks. The pre-2000 group is small, though, so a modest difference could go undetected.
