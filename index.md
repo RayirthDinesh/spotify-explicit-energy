@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Spotify tags every song with a bunch of audio features (energy, danceability, and so on) and also marks whether it's explicit. We wanted to know if explicit songs actually *sound* different. Our dataset has 114,000 Spotify tracks from 114 genres, but we narrowed it down to five that sound pretty different from each other: **pop, rock, classical, hip-hop, and jazz**. Hip-hop and rock are loud and vocal heavy, while classical and jazz are quieter and mostly instrumental. We thought about lumping hip-hop in with pop since both are mainstream, but we kept them apart because hip-hop is rap based and way more likely to be explicit.
+Spotify tags every song with a set of audio features (energy, danceability, and so on) and also marks whether it's explicit. We wanted to know if explicit songs actually *sound* different. Our dataset has 114,000 Spotify tracks from 114 genres, but we narrowed it down to five that sound very different from each other: **pop, rock, classical, hip-hop, and jazz**. Hip-hop and rock are loud and vocal heavy, while classical and jazz are quieter and mostly instrumental. We thought about lumping hip-hop in with pop since both are mainstream, but we kept them apart because hip-hop is rap based and much more likely to be explicit.
 
 **Our question: do explicit tracks have higher average energy than non-explicit tracks?**
 
@@ -30,7 +30,7 @@ Here's what we did to clean the data:
 3. **Made a `release_year` column** from `release_date`. The date shows up in three different formats depending on how detailed Spotify's info is, but the first four characters are always the year.
 4. **Changed a tempo of 0 BPM to `NaN`.** No song really has a tempo of 0, so this just means the beat detector failed, same as the tempos that were already missing.
 5. Added `duration_min` (length in minutes) and `n_artists` (how many artists are credited).
-6. **Didn't join `artists.csv`.** We only needed track level info. Also, artist follower counts are from whenever the data was collected, not from when each song came out, so using them in our model would be cheating a bit.
+6. **Didn't join `artists.csv`.** We only needed track level info. Also, artist follower counts are from whenever the data was collected, not from when each song came out, so using them in our model would leak information from the future.
 
 | track_name | track_genre | release_year | explicit | energy | danceability | speechiness | tempo |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -48,7 +48,7 @@ One thing we noticed: Spotify's "classical" genre includes a lot of Indian film 
 
 Energy covers almost the whole range from 0 to 1, with a median of 0.53. There's a long tail of really low energy tracks below 0.3, and most of those are classical or jazz.
 
-Only **8.8%** of the tracks are explicit, so explicit songs are pretty rare in our data.
+Only **8.8%** of the tracks are explicit, so explicit songs are rare in our data.
 
 ### Bivariate Analysis
 
@@ -90,11 +90,11 @@ We think `tempo` could be **NMAR**. Spotify figures out tempo automatically, and
 
 ### Missingness Dependency
 
-`tempo` is missing for 1,133 of the 4,794 tracks (about 24%). We ran a permutation test (1,000 shuffles each) to see whether that missingness depends on other columns:
+`tempo` is the only column in our cleaned data with missing values: it is missing for 1,133 of the 4,794 tracks (about 24%). In the full dataset, `artists`, `album_name`, and `track_name` are each missing for one row, but that row isn't in our five genres. We ran a permutation test (1,000 shuffles each) to see whether that missingness depends on other columns:
 
 | Column | Test statistic | Observed | p-value | Result |
 | --- | --- | --- | --- | --- |
-| `track_genre` | TVD | 0.202 | 0.000 | **depends** |
+| `track_genre` | TVD | 0.202 | < 0.001 | **depends** |
 | `duration_min` | absolute difference in means | 0.010 | 0.893 | does not depend |
 | `key` | TVD | 0.058 | 0.113 | does not depend |
 
@@ -104,7 +104,7 @@ When tempo is missing, the track is a lot more likely to be classical or jazz.
 
 <iframe src="assets/missing_tvd.html" width="100%" height="500" frameborder="0"></iframe>
 
-Our observed TVD of 0.202 is way bigger than anything we got from shuffling. So the missingness of tempo depends on genre (MAR given genre), but song length and key don't seem to be related to it.
+Our observed TVD of 0.202 is much larger than anything we got from shuffling. So the missingness of tempo depends on genre (MAR given genre), but song length and key don't seem to be related to it.
 
 ## Hypothesis Testing
 
@@ -113,7 +113,7 @@ Our observed TVD of 0.202 is way bigger than anything we got from shuffling. So 
 - **Test statistic:** mean energy of explicit tracks minus mean energy of non-explicit tracks. Our alternative only goes one way, so we used a signed difference instead of an absolute one.
 - **Significance level:** 0.05
 
-We ran a permutation test. Shuffling the `explicit` labels 10,000 times shows us what the difference would look like if explicit status had nothing to do with energy.
+We used a permutation test because we are comparing two groups from the same sample and don't want to assume energy follows any particular distribution. The difference in means fits because energy is numeric and our question is about averages. Shuffling the `explicit` labels 10,000 times shows us what the difference would look like if explicit status had nothing to do with energy.
 
 <iframe src="assets/hyp_test.html" width="100%" height="500" frameborder="0"></iframe>
 
@@ -156,7 +156,7 @@ We switched to a **random forest** because it can pick up combinations that a li
 - `n_estimators` (100 or 300): more trees means less variance
 - `class_weight` (None or balanced): whether to give the rare explicit class more weight
 
-The best combination was `max_depth=20`, `min_samples_leaf=1`, `n_estimators=100`, `class_weight=None`, with a CV F1 of 0.644.
+`GridSearchCV` then refit the best model on the whole training set. The best combination was `max_depth=20`, `min_samples_leaf=1`, `n_estimators=100`, `class_weight=None`, with a CV F1 of 0.644.
 
 | Metric (test set) | Baseline | Final |
 | --- | --- | --- |
@@ -166,7 +166,7 @@ The best combination was `max_depth=20`, `min_samples_leaf=1`, `n_estimators=100
 
 <iframe src="assets/confusion.html" width="100%" height="500" frameborder="0"></iframe>
 
-On the same test set, F1 went up from 0.438 to 0.639. The final model is way more precise: almost 9 out of 10 songs it flags really are explicit. It catches about half of the explicit songs.
+On the same test set, F1 went up from 0.438 to 0.639. The final model is much more precise: almost 9 out of 10 songs it flags really are explicit. It catches about half of the explicit songs.
 
 ## Fairness Analysis
 
@@ -185,4 +185,4 @@ We wanted to check whether our model does worse on older music.
 
 <iframe src="assets/fairness.html" width="100%" height="500" frameborder="0"></iframe>
 
-The observed difference was 0.026 and the p-value was **0.381**, so we fail to reject the null hypothesis. We didn't find strong evidence that the model's recall is worse for older songs. That said, there are only 25 old explicit songs in the test set, so a small difference could easily slip by our test.
+The observed difference was 0.026 and the p-value was **0.381**, so we fail to reject the null hypothesis. We didn't find strong evidence that the model's recall is worse for older songs. That said, there are only 25 old explicit songs in the test set, so our test could easily miss a small difference.
