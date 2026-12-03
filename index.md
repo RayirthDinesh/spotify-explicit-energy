@@ -18,6 +18,8 @@ After cleaning, we have 4,794 tracks for five different genres. The columns are 
 | `danceability` | Danceability of the track from 0 to 1 |
 | `speechiness` | Speechiness of the track from 0 to 1 |
 | `loudness`, `valence`, `acousticness`, `instrumentalness` | Loudness in dB scale, valence (musical positiveness), acousticness (how acoustic the track is), instrumentalness (likelihood of containing no vocals) |
+| `key` | Estimated musical key (-1 means no key was detected) |
+| `duration_min` | Track length in minutes, derived from `duration_ms` |
 | `tempo` | Tempo of the song in estimated beats per minute (there are some missing values) |
 | `release_date` | Date when the song was released in format YYYY, YYYY-MM, or YYYY-MM-DD |
 | `artists` | Artists credited with the track separated by `;` |
@@ -87,7 +89,7 @@ Within hip-hop, explicit tracks have lower mean energy than non-explicit tracks.
 
 ### Analysis of NMAR
 
-Tempos are estimated using audio data in Spotify. Genre helps explain why some tracks lack tempo estimates; thus, MCAR is unlikely. It can be MAR if the observed variables determine why the algorithm failed. It can also be NMAR if the detection depends on the unobserved tempo. A measure of beat regularity or manual beat grids will help differentiate between these cases. Some tracks that have varying rhythms may not have a tempo.
+Tempos are estimated using audio data in Spotify. Genre helps explain why some tracks lack tempo estimates; thus, MCAR is unlikely. It can be MAR if the observed variables determine why the algorithm failed. We think tempo missingness is plausibly NMAR because beat detection may depend on the unobserved tempo itself. A measure of beat regularity or manual beat grids will help differentiate between these cases. Some tracks that have varying rhythms may not have a tempo.
 
 The source file has one row where the values in the `artists`, `album_name`, and `track_name` variables are missing. The row also has the only recorded duration of 0 ms. It is possible to have MAR given the recorded duration. With just one affected row and an exploratory comparison, it is hard to determine the mechanism. Collection logs or another metadata record will be helpful in determining the cause.
 
@@ -156,7 +158,7 @@ Feature selection was guided by the way explicit songs were created in reality:
 
 - Vocal and production features (`speechiness`, `loudness`, `valence`, `acousticness`, `instrumentalness`). To have explicit lyrics, you need vocals; rap, where the majority of explicit songs occur, sounds very much like speech. It's also extremely rare for acoustic and instrumental tracks to be explicit.
 - Year of release, extracted from `release_date` inside the pipeline. Explicit music has become more popular during the last decades, and old recordings almost never include explicit content.
-- Number of artists mentioned in the artist field inside the pipeline. The practice of making features and collaborations is very common among modern hip-hop and pop, which includes the most explicit songs.
+- Number of artists mentioned in the artist field inside the pipeline. We expected artist count to matter because collaborations are common in hip-hop and pop. In our sample, explicit tracks averaged fewer credited artists than non-explicit tracks in both hip-hop (1.54 vs. 1.72) and pop (1.61 vs. 1.77). The model may use artist count as a marker of style in combination with other features.
 
 We decided to use the random forest model since it could detect interactions that would never be captured by the logistic regression (e.g., high speechiness implies explicit in hip-hop but not in classical). Hyperparameters tuning was done via 5-fold `GridSearchCV` (by F1 score) on the training data only:
 
