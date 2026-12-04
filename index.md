@@ -1,4 +1,4 @@
-**By:** Rayirth Dinesh and Rayan Mohammad
+**By:** Rayirth Dinesh and Rayan Mohammed
 
 ## Introduction
 
